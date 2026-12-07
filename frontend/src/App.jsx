@@ -28,7 +28,6 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import ApiTest from "./components/ApiTest";
 import ChangeEmail from "./pages/ChangeEmail";
 import ChangePassword from "./pages/ChangePassword";
-import UploadPhoto from "./pages/UploadPhoto";
 import Profile from "./pages/Profile";
 import CategoryPage from "./pages/CategoryPage";
 import SubcategoryPage from "./pages/SubcategoryPage";
@@ -206,7 +205,6 @@ const App = () => {
           <Route path="/checkout/success" element={<GuestOrderSuccess />} />
           <Route path="/change-email" element={<PrivateRoute><ChangeEmail /></PrivateRoute>} />
           <Route path="/change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
-          <Route path="/upload-photo" element={<PrivateRoute><UploadPhoto /></PrivateRoute>} />
           <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
           <Route path="/category/:categoryId" element={<CategoryPage />} />
           <Route path="/subcategory/:subcategoryId" element={<SubcategoryPage />} />

@@ -302,12 +302,6 @@ const NavbarPage = () => {
                   >
                     Change Password
                   </Link>
-                  <Link
-                    to="/upload-photo"
-                    className="block px-4 py-2 text-sm text-[var(--text)] hover:bg-[var(--surface-raised)]"
-                  >
-                    Upload Photo
-                  </Link>
                   <button
                     onClick={handleLogout}
                     className="w-full text-left px-4 py-2 text-sm text-[var(--danger)] hover:bg-[var(--surface-raised)] font-semibold"

@@ -414,13 +414,6 @@ const Navbar = () => {
                     >
                       Change Password
                     </Link>
-                    <Link
-                      to="/upload-photo"
-                      className="block px-4 py-2 text-sm text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors"
-                      onClick={() => setProfileMenuOpen(false)}
-                    >
-                      Upload Photo
-                    </Link>
                     <button
                       onClick={() => {
                         setProfileMenuOpen(false);
