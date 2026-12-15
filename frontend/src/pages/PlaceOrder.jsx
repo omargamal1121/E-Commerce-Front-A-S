@@ -236,8 +236,21 @@ const PlaceOrder = () => {
       }
     }
 
-    // Resolve method value from already-loaded list – no second network call needed
-    const methodValue = 1; // Cash on Delivery only
+    // Resolve method value from selected payment method
+    const methodValue = Number(selectedPaymentMethod);
+    if (!methodValue) {
+      toast.error("Please select a payment method");
+      return;
+    }
+
+    const selectedMethodObj = paymentMethods.find((m) => m.id === methodValue);
+    const isWalletMethod =
+      selectedMethodObj?.name?.toLowerCase().includes("wallet") ||
+      selectedMethodObj?.paymentMethod?.toLowerCase().includes("wallet");
+    if (isWalletMethod && !walletPhoneNumber.trim()) {
+      toast.error("Please enter your mobile wallet phone number");
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -272,12 +285,12 @@ const PlaceOrder = () => {
 
         toast.success("Order created successfully! Processing payment...");
 
-        // Step 2: Process Payment (COD)
+        // Step 2: Process Payment
         const paymentPayload = {
           orderNumber: orderNumber,
           paymentDetails: {
-            walletPhoneNumber: "",
-            paymentMethod: 1, // Cash on Delivery
+            walletPhoneNumber: walletPhoneNumber.trim() || "",
+            paymentMethod: methodValue,
             currency: "EGP",
             notes: paymentNotes || ""
           }
@@ -545,46 +558,35 @@ const PlaceOrder = () => {
                 return (
                   <div
                     key={method.id}
-                    onClick={() => {
-                      if (isMethodCOD) {
-                        setSelectedPaymentMethod(method.id);
-                      }
-                    }}
-                    className={`border rounded-xl p-4 flex items-center justify-between transition-all ${
-                      isMethodCOD
-                        ? isSelected
-                          ? "border-[var(--success)] bg-[var(--success)]/10 cursor-pointer shadow-sm"
-                          : "border-[var(--border)] hover:border-gray-400 cursor-pointer"
-                        : "border-[var(--border)] bg-gray-50/70 dark:bg-gray-800/30 opacity-50 cursor-not-allowed select-none"
+                    onClick={() => setSelectedPaymentMethod(method.id)}
+                    className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
+                        : "border-[var(--border)] hover:border-gray-400"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                          isMethodCOD && isSelected
+                          isSelected
                             ? "border-[var(--success)] bg-[var(--success)]"
                             : "border-gray-300"
                         }`}
                       >
-                        {isMethodCOD && isSelected && (
+                        {isSelected && (
                           <div className="w-2 h-2 rounded-full bg-white" />
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className={`font-semibold text-sm ${isMethodCOD ? "text-[var(--text)]" : "text-gray-500"}`}>
+                          <p className="font-semibold text-sm text-[var(--text)]">
                             {method.name}
                           </p>
-                          {!isMethodCOD && (
-                            <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700">
-                              Soon
-                            </span>
-                          )}
                         </div>
                         <p className="text-xs text-[var(--text-muted)] mt-0.5">
                           {isMethodCOD
                             ? "Pay in cash when your order arrives"
-                            : "Available soon"}
+                            : method.paymentMethod || "Pay securely online"}
                         </p>
                       </div>
                     </div>
@@ -592,6 +594,23 @@ const PlaceOrder = () => {
                 );
               })}
             </div>
+
+            {selectedPaymentMethod &&
+              (paymentMethods.find((m) => m.id === selectedPaymentMethod)?.name?.toLowerCase().includes("wallet") ||
+                paymentMethods.find((m) => m.id === selectedPaymentMethod)?.paymentMethod?.toLowerCase().includes("wallet")) && (
+                <div className="mt-4">
+                  <label className="block text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1">
+                    Wallet Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={walletPhoneNumber}
+                    onChange={(e) => setWalletPhoneNumber(e.target.value)}
+                    placeholder="+201234567890"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] text-sm outline-none focus:ring-2 focus:ring-[var(--brand)]"
+                  />
+                </div>
+              )}
           </motion.div>
 
           <motion.div variants={sectionVariants} className="mt-8 min-w-80">

@@ -590,46 +590,35 @@ const GuestCheckout = () => {
                   return (
                     <div
                       key={method.id}
-                      onClick={() => {
-                        if (isMethodCOD) {
-                          setSelectedPaymentMethod(method.id);
-                        }
-                      }}
-                      className={`border rounded-xl p-4 flex items-center justify-between transition-all ${
-                        isMethodCOD
-                          ? isSelected
-                            ? "border-[var(--success)] bg-[var(--success)]/10 cursor-pointer shadow-sm"
-                            : "border-[var(--border)] hover:border-gray-400 cursor-pointer"
-                          : "border-[var(--border)] bg-gray-50/70 dark:bg-gray-800/30 opacity-50 cursor-not-allowed select-none"
+                      onClick={() => setSelectedPaymentMethod(method.id)}
+                      className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
+                          : "border-[var(--border)] hover:border-gray-400"
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                            isMethodCOD && isSelected
+                            isSelected
                               ? "border-[var(--success)] bg-[var(--success)]"
                               : "border-[var(--border)]"
                           }`}
                         >
-                          {isMethodCOD && isSelected && (
+                          {isSelected && (
                             <div className="w-2 h-2 rounded-full bg-white" />
                           )}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className={`font-semibold text-sm ${isMethodCOD ? "text-[var(--text)]" : "text-[var(--text-muted)]"}`}>
+                            <p className="font-semibold text-sm text-[var(--text)]">
                               {method.name}
                             </p>
-                            {!isMethodCOD && (
-                              <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700">
-                                Soon
-                              </span>
-                            )}
                           </div>
                           <p className="text-xs text-[var(--text-muted)] mt-0.5">
                             {isMethodCOD
                               ? "Pay in cash when your order arrives"
-                              : "Available soon"}
+                              : method.paymentMethod || "Pay securely online"}
                           </p>
                         </div>
                       </div>

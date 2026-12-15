@@ -105,6 +105,15 @@ const Payment = () => {
             return;
         }
 
+        const selectedMethodObj = paymentMethods.find((m) => m.id === methodValue);
+        const isWalletMethod =
+            selectedMethodObj?.name?.toLowerCase().includes("wallet") ||
+            selectedMethodObj?.paymentMethod?.toLowerCase().includes("wallet");
+        if (isWalletMethod && !walletPhoneNumber.trim()) {
+            toast.error("Please enter your mobile wallet phone number");
+            return;
+        }
+
         setProcessingPayment(true);
         try {
             const paymentData = {
@@ -215,7 +224,7 @@ const Payment = () => {
     }
 
     return (
-        <div className='border-t border-gray-300 pt-16 mt-[80px] mb-5 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[9vw]'>
+        <div className='border-t border-[var(--border)] pt-16 mt-[80px] mb-5 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[9vw] text-[var(--text)]'>
             <div className='text-2xl mb-8'>
                 <Title text1={'COMPLETE'} text2={'PAYMENT'} />
             </div>
@@ -223,26 +232,26 @@ const Payment = () => {
             <div className="flex flex-col md:flex-row gap-8">
                 {/* Order Summary */}
                 <div className="w-full md:w-1/2">
-                    <div className="bg-gray-50 p-6 rounded-lg shadow-sm">
-                        <h3 className="text-xl font-medium mb-4">Order Summary</h3>
+                    <div className="bg-[var(--surface)] border border-[var(--border)] p-6 rounded-2xl shadow-sm text-[var(--text)]">
+                        <h3 className="text-xl font-bold mb-4 text-[var(--text)]">Order Summary</h3>
                         <div className="space-y-3 text-sm">
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="text-gray-600">Order Number</span>
-                                <span className="font-medium">#{orderData?.orderNumber}</span>
+                            <div className="flex justify-between border-b border-[var(--border)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Order Number</span>
+                                <span className="font-semibold text-[var(--text)]">#{orderData?.orderNumber}</span>
                             </div>
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="text-gray-600">Date</span>
-                                <span className="font-medium">
+                            <div className="flex justify-between border-b border-[var(--border)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Date</span>
+                                <span className="font-semibold text-[var(--text)]">
                                     {orderData?.createdAt
                                         ? new Date(orderData.createdAt).toLocaleDateString()
                                         : '—'}
                                 </span>
                             </div>
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="text-gray-600">Items</span>
-                                <span className="font-medium">{orderData?.items?.length || 0} items</span>
+                            <div className="flex justify-between border-b border-[var(--border)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Items</span>
+                                <span className="font-semibold text-[var(--text)]">{orderData?.items?.length || 0} items</span>
                             </div>
-                            <div className="flex justify-between pt-2 text-lg font-bold">
+                            <div className="flex justify-between pt-2 text-lg font-black text-[var(--text)]">
                                 <span>Total Amount</span>
                                 <span>{currency}{orderData?.total}</span>
                             </div>
@@ -252,8 +261,8 @@ const Payment = () => {
 
                 {/* Payment Method Selection */}
                 <div className="w-full md:w-1/2">
-                    <div className="bg-white p-6 rounded-lg border shadow-sm">
-                        <h3 className="text-xl font-medium mb-4">Select Payment Method</h3>
+                    <div className="bg-[var(--surface)] border border-[var(--border)] p-6 rounded-2xl shadow-sm text-[var(--text)]">
+                        <h3 className="text-xl font-bold mb-4 text-[var(--text)]">Select Payment Method</h3>
 
                         <div className="space-y-3 mb-6">
                             {(paymentMethods.length > 0 ? paymentMethods : [
@@ -267,36 +276,27 @@ const Payment = () => {
                                 return (
                                     <div
                                         key={method.id}
-                                        onClick={() => {
-                                            if (isMethodCOD) setSelectedPaymentMethod(method.id);
-                                        }}
-                                        className={`border rounded-xl p-4 flex items-center justify-between transition-all ${
-                                            isMethodCOD
-                                                ? isSelected
-                                                    ? 'border-[var(--success)] bg-[var(--success)]/10 cursor-pointer shadow-sm'
-                                                    : 'border-[var(--border)] hover:border-gray-400 cursor-pointer'
-                                                : 'border-[var(--border)] bg-gray-50/70 dark:bg-gray-800/30 opacity-50 cursor-not-allowed select-none'
+                                        onClick={() => setSelectedPaymentMethod(method.id)}
+                                        className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
+                                            isSelected
+                                                ? 'border-[var(--success)] bg-[var(--success)]/10 shadow-sm'
+                                                : 'border-[var(--border)] hover:border-gray-400'
                                         }`}
                                     >
                                         <div className="flex items-center gap-3">
                                             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                                                isMethodCOD && isSelected ? 'border-[var(--success)] bg-[var(--success)]' : 'border-[var(--border)]'
+                                                isSelected ? 'border-[var(--success)] bg-[var(--success)]' : 'border-[var(--border)]'
                                             }`}>
-                                                {isMethodCOD && isSelected && (
+                                                {isSelected && (
                                                     <div className="w-2 h-2 rounded-full bg-white"></div>
                                                 )}
                                             </div>
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <p className={`font-semibold text-sm ${isMethodCOD ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'}`}>{method.name}</p>
-                                                    {!isMethodCOD && (
-                                                        <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700">
-                                                            Soon
-                                                        </span>
-                                                    )}
+                                                    <p className="font-semibold text-sm text-[var(--text)]">{method.name}</p>
                                                 </div>
                                                 <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                                                    {isMethodCOD ? "Pay in cash when your order arrives" : "Available soon"}
+                                                    {isMethodCOD ? "Pay in cash when your order arrives" : (method.paymentMethod || "Pay securely online")}
                                                 </p>
                                             </div>
                                         </div>
@@ -307,27 +307,27 @@ const Payment = () => {
 
                         {/* Wallet Phone Number */}
                         <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-sm font-medium text-[var(--text)] mb-1">
                                 Wallet Phone Number (Optional)
                             </label>
                             <input
                                 type="tel"
                                 value={walletPhoneNumber}
                                 onChange={(e) => setWalletPhoneNumber(e.target.value)}
-                                className="border border-gray-300 rounded-md px-3 py-2 w-full text-sm focus:ring-1 focus:ring-black focus:border-black outline-none"
+                                className="border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-xl px-3 py-2.5 w-full text-sm focus:ring-2 focus:ring-[var(--brand)] outline-none"
                                 placeholder="Enter wallet phone number"
                             />
                         </div>
 
                         {/* Notes */}
                         <div className="mb-6">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-sm font-medium text-[var(--text)] mb-1">
                                 Payment Notes (Optional)
                             </label>
                             <textarea
                                 value={paymentNotes}
                                 onChange={(e) => setPaymentNotes(e.target.value)}
-                                className="border border-gray-300 rounded-md px-3 py-2 w-full text-sm focus:ring-1 focus:ring-black focus:border-black outline-none"
+                                className="border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-xl px-3 py-2.5 w-full text-sm focus:ring-2 focus:ring-[var(--brand)] outline-none"
                                 placeholder="Add any notes here..."
                                 rows="2"
                             />
@@ -337,7 +337,7 @@ const Payment = () => {
                             <div className="flex gap-3">
                                 <button
                                     onClick={() => navigate('/orders')}
-                                    className="flex-1 px-4 py-3 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 font-medium transition-colors"
+                                    className="flex-1 px-4 py-3 border border-[var(--border)] rounded-xl text-[var(--text)] hover:bg-[var(--bg)] font-medium transition-colors"
                                     disabled={processingPayment}
                                 >
                                     Back
@@ -345,9 +345,9 @@ const Payment = () => {
                                 <button
                                     onClick={handlePayment}
                                     disabled={selectedPaymentMethod === null || selectedPaymentMethod === undefined || processingPayment}
-                                    className={`flex-1 px-4 py-3 rounded text-white font-medium transition-colors ${selectedPaymentMethod === null || selectedPaymentMethod === undefined || processingPayment
+                                    className={`flex-1 px-4 py-3 rounded-xl text-white font-semibold transition-colors ${selectedPaymentMethod === null || selectedPaymentMethod === undefined || processingPayment
                                         ? 'bg-gray-400 cursor-not-allowed'
-                                        : 'bg-black hover:bg-gray-800'
+                                        : 'bg-[var(--brand)] hover:opacity-90'
                                         }`}
                                 >
                                     {processingPayment ? 'Processing...' : `Pay ${currency}${orderData?.total}`}

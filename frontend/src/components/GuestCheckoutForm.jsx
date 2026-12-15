@@ -1,6 +1,6 @@
 import React, { useState, useContext } from 'react';
 import { ShopContext } from '../context/ShopContext';
-import { placeGuestOrder } from '../services/guestCheckoutService';
+import { placeGuestOrder, initiateGuestPayment } from '../services/guestCheckoutService';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import { MAX_PRODUCT_QUANTITY, notifyB2BMaxQuantity } from '../utils/b2bValidation';
@@ -186,10 +186,37 @@ const GuestCheckoutForm = () => {
         // Clear cart
         clearGuestCart();
 
-        toast.success('Order placed successfully! Payment will be collected in cash upon delivery.');
-        
-        // Navigate to success page
-        navigate(`/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}&cod=1`);
+        const currentMethod =
+          paymentMethods.find((m) => m.id === Number(selectedPaymentMethod)) || {
+            id: Number(selectedPaymentMethod),
+          };
+        const isCash = isCOD(currentMethod);
+
+        if (isCash) {
+          toast.success('Order placed successfully! Payment will be collected in cash upon delivery.');
+          navigate(`/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}&cod=1`);
+        } else {
+          const payResult = await initiateGuestPayment(
+            result.orderNumber,
+            Number(selectedPaymentMethod),
+            walletPhoneNumber,
+            paymentNotes
+          );
+          if (!payResult.success) {
+            toast.error(payResult.message || 'Payment initiation failed. Please contact support.');
+            navigate(`/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}&paymentFailed=1`);
+            return;
+          }
+          if (payResult.redirectUrl) {
+            toast.success('Redirecting to payment gateway...');
+            const returnUrl = `${window.location.origin}/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}`;
+            const sep = payResult.redirectUrl.includes('?') ? '&' : '?';
+            window.location.href = `${payResult.redirectUrl}${sep}return_url=${encodeURIComponent(returnUrl)}`;
+          } else {
+            toast.success('Order placed successfully!');
+            navigate(`/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}`);
+          }
+        }
       } else {
         toast.error(result.message || 'Failed to place order');
       }
@@ -390,42 +417,35 @@ const GuestCheckoutForm = () => {
             return (
               <div
                 key={method.id}
-                onClick={() => {
-                  if (isMethodCOD) setSelectedPaymentMethod(method.id);
-                }}
-                className={`border rounded-xl p-4 flex items-center justify-between transition-all ${
-                  isMethodCOD
-                    ? isSelected
-                      ? "border-[var(--success)] bg-[var(--success)]/10 cursor-pointer shadow-sm"
-                      : "border-[var(--border)] hover:border-gray-400 cursor-pointer"
-                    : "border-[var(--border)] bg-gray-50/70 dark:bg-gray-800/30 opacity-50 cursor-not-allowed select-none"
+                onClick={() => setSelectedPaymentMethod(method.id)}
+                className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
+                  isSelected
+                    ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
+                    : "border-[var(--border)] hover:border-gray-400"
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <div
                     className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                      isMethodCOD && isSelected
+                      isSelected
                         ? "border-[var(--success)] bg-[var(--success)]"
                         : "border-[var(--border)]"
                     }`}
                   >
-                    {isMethodCOD && isSelected && (
+                    {isSelected && (
                       <div className="w-2 h-2 rounded-full bg-white" />
                     )}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className={`font-semibold text-sm ${isMethodCOD ? "text-[var(--text)]" : "text-[var(--text-muted)]"}`}>
+                      <p className="font-semibold text-sm text-[var(--text)]">
                         {method.name}
                       </p>
-                      {!isMethodCOD && (
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700">
-                          Soon
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      {isMethodCOD ? "Pay in cash when your order arrives" : "Available soon"}
+                      {isMethodCOD
+                        ? "Pay in cash when your order arrives"
+                        : method.paymentMethod || "Pay securely online"}
                     </p>
                   </div>
                 </div>
