@@ -141,15 +141,15 @@ const OrderCreate = ({ token }) => {
         const paymentPayload = {
           orderNumber: orderNumber,
           paymentDetails: {
-            walletPhoneNumber: walletPhoneNumber || "",
-            paymentMethod: Number(selectedMethod?.id),
+            paymentMethodId: Number(selectedMethod?.id),
+            walletPhoneNumber: walletPhoneNumber || null,
             currency: paymentCurrency,
             notes: paymentNotes || notes || "Payment initiated by admin"
           }
         };
 
         const paymentResponse = await axios.post(
-          `${backendUrl}/api/Payment`,
+          `${backendUrl}/api/payment/by-method-id`,
           paymentPayload,
           {
             headers: {

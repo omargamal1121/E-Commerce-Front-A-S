@@ -50,9 +50,11 @@ const GuestCheckoutForm = () => {
 
   const fetchPaymentMethods = async () => {
     try {
-      const response = await fetch(`${backendUrl}/api/Enums/PaymentMethods`);
-      const data = await response.json();
-      const methods = data?.responseBody?.data || data?.data || [];
+      const response = await fetch(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`);
+      const resJson = await response.json();
+      const data = resJson?.responseBody?.data ?? resJson?.data ?? [];
+      const rawList = Array.isArray(data) ? data : (data?.items || []);
+      const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
       setPaymentMethods(methods);
 
       const cod = methods.find(isCOD) || methods.find(m => m.id === 1);

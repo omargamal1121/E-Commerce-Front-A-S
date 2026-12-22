@@ -78,12 +78,14 @@ const PlaceOrder = () => {
   // Fetch payment methods from API
   const fetchPaymentMethods = async () => {
     try {
-      const response = await axios.get(`${backendUrl}/api/Enums/PaymentMethods`);
-      const methods = response.data.responseBody?.data || [];
+      const response = await axios.get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`);
+      const data = response.data?.responseBody?.data ?? response.data?.data ?? [];
+      const rawList = Array.isArray(data) ? data : (data?.items || []);
+      const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
       setPaymentMethods(methods);
 
-      // Auto-select COD method
-      const codMethod = methods.find(isCOD) || methods.find(m => m.id === 1);
+      // Auto-select COD method if available, otherwise first active method
+      const codMethod = methods.find(isCOD) || methods.find(m => m.id === 1) || methods[0];
       if (codMethod) {
         setSelectedPaymentMethod(codMethod.id);
       }
@@ -289,15 +291,15 @@ const PlaceOrder = () => {
         const paymentPayload = {
           orderNumber: orderNumber,
           paymentDetails: {
-            walletPhoneNumber: walletPhoneNumber.trim() || "",
-            paymentMethod: methodValue,
+            paymentMethodId: methodValue,
+            walletPhoneNumber: walletPhoneNumber.trim() || null,
             currency: "EGP",
-            notes: paymentNotes || ""
+            notes: paymentNotes || null
           }
         };
 
         const paymentResponse = await axios.post(
-          `${backendUrl}/api/Payment`,
+          `${backendUrl}/api/payment/by-method-id`,
           paymentPayload,
           {
             headers: {

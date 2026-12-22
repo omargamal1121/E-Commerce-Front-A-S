@@ -68,14 +68,14 @@ export async function placeGuestOrder(payload) {
 /**
  * Initiates an online payment for an existing guest order.
  *
- * @param {string} orderNumber   - The order number returned by placeGuestOrder.
- * @param {number} paymentMethod - Numeric enum value from GET /api/Enums/PaymentMethods.
- * @param {string} [walletPhone] - Optional mobile wallet phone number.
- * @param {string} [notes]       - Optional payment notes.
+ * @param {string} orderNumber     - The order number returned by placeGuestOrder.
+ * @param {number} paymentMethodId - Selected active payment method ID.
+ * @param {string} [walletPhone]   - Optional mobile wallet phone number.
+ * @param {string} [notes]         - Optional payment notes.
  *
  * @returns {Promise<{ success: boolean, redirectUrl: string|null, message: string }>}
  */
-export async function initiateGuestPayment(orderNumber, paymentMethod, walletPhone = "", notes = "") {
+export async function initiateGuestPayment(orderNumber, paymentMethodId, walletPhone = "", notes = "") {
   try {
     const guestToken = getGuestToken();
     const headers = { "Content-Type": "application/json" };
@@ -86,7 +86,7 @@ export async function initiateGuestPayment(orderNumber, paymentMethod, walletPho
     const requestBody = {
       orderNumber,
       paymentDetails: {
-        paymentMethod,          // numeric enum id (e.g. 1 = Card, 2 = Mobile Wallet)
+        paymentMethodId: Number(paymentMethodId),
         currency: "EGP",
         walletPhoneNumber: walletPhone || null,
         notes: notes || null,
@@ -94,11 +94,11 @@ export async function initiateGuestPayment(orderNumber, paymentMethod, walletPho
     };
 
     console.log("[guestCheckoutService] initiateGuestPayment REQUEST →", {
-      url: `${backendUrl}/api/payment`,
+      url: `${backendUrl}/api/payment/by-method-id`,
       body: requestBody,
     });
 
-    const response = await fetch(`${backendUrl}/api/payment`, {
+    const response = await fetch(`${backendUrl}/api/payment/by-method-id`, {
       method: "POST",
       headers,
       body: JSON.stringify(requestBody),

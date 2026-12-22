@@ -65,8 +65,10 @@ const Payment = () => {
     // Fetch payment methods
     const fetchPaymentMethods = async () => {
         try {
-            const response = await axios.get(`${backendUrl}/api/Enums/PaymentMethods`);
-            const methods = response.data.responseBody?.data || [];
+            const response = await axios.get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`);
+            const data = response.data?.responseBody?.data ?? response.data?.data ?? [];
+            const rawList = Array.isArray(data) ? data : (data?.items || []);
+            const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
             setPaymentMethods(methods);
             const cod = methods.find(isCOD) || methods.find(m => m.id === 1);
             if (cod) {
@@ -120,15 +122,15 @@ const Payment = () => {
                 orderId: orderData?.id,
                 orderNumber: orderNumber,
                 paymentDetails: {
-                    walletPhoneNumber: walletPhoneNumber || "",
-                    paymentMethod: methodValue,
+                    paymentMethodId: methodValue,
+                    walletPhoneNumber: walletPhoneNumber.trim() || null,
                     currency: "EGP",
-                    notes: paymentNotes || ""
+                    notes: paymentNotes || null
                 }
             };
 
             const paymentResponse = await axios.post(
-                `${backendUrl}/api/payment`,
+                `${backendUrl}/api/payment/by-method-id`,
                 paymentData,
                 {
                     headers: {

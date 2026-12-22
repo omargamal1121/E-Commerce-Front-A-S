@@ -108,9 +108,11 @@ const GuestCheckout = () => {
   /* ── fetch payment methods ── */
   useEffect(() => {
     axios
-      .get(`${backendUrl}/api/Enums/PaymentMethods`)
+      .get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`)
       .then((res) => {
-        const methods = res.data.responseBody?.data || res.data?.data || [];
+        const data = res.data?.responseBody?.data ?? res.data?.data ?? [];
+        const rawList = Array.isArray(data) ? data : (data?.items || []);
+        const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
         setPaymentMethods(methods);
         const cod = methods.find(isCOD) || methods.find((m) => m.id === 1);
         if (cod) setSelectedPaymentMethod(cod.id);
