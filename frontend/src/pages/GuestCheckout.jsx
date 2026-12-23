@@ -99,35 +99,9 @@ const GuestCheckout = () => {
   /* ── local state ── */
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(1);
-  const [walletPhone, setWalletPhone] = useState("");
+  const [paymentType, setPaymentType] = useState("COD"); // "COD" | "Online"
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resolvingVariants, setResolvingVariants] = useState(false);
-
-  /* ── fetch payment methods ── */
-  useEffect(() => {
-    axios
-      .get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`)
-      .then((res) => {
-        const data = res.data?.responseBody?.data ?? res.data?.data ?? [];
-        const rawList = Array.isArray(data) ? data : (data?.items || []);
-        const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
-        setPaymentMethods(methods);
-        const cod = methods.find(isCOD) || methods.find((m) => m.id === 1);
-        if (cod) setSelectedPaymentMethod(cod.id);
-        else if (methods.length > 0) setSelectedPaymentMethod(methods[0].id);
-      })
-      .catch(() => {
-        toast.error("Failed to load payment methods.");
-        setPaymentMethods([
-          { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-          { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-          { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" }
-        ]);
-        setSelectedPaymentMethod(1);
-      });
-  }, [backendUrl]);
 
   /* ── derive flat cart list from cartItems + products ── */
   const cartLines = useMemo(() => {
@@ -209,8 +183,8 @@ const GuestCheckout = () => {
       toast.error("Please fix the highlighted fields.");
       return;
     }
-    if (!selectedPaymentMethod) {
-      toast.error("Please select a payment method.");
+    if (!paymentType) {
+      toast.error("Please select a payment type.");
       return;
     }
 
@@ -250,6 +224,7 @@ const GuestCheckout = () => {
         street: form.street.trim(),
         building: form.building.trim() || null,
         notes: form.notes.trim() || null,
+        paymentType: paymentType,
         items: resolvedItems,
         ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
       };
@@ -283,16 +258,12 @@ const GuestCheckout = () => {
       localStorage.setItem("pendingGuestOrderNumber", orderNumber);
       localStorage.setItem("paymentRedirectTime", Date.now().toString());
 
-      /* 5. Call the payment API for ALL methods — the backend decides whether
-            a redirect is needed (online card/wallet) or not (COD). */
-      const currentMethod = paymentMethods.find((m) => m.id === Number(selectedPaymentMethod)) || { id: Number(selectedPaymentMethod) };
-      const isCash = isCOD(currentMethod);
+      /* 5. Call POST /api/payment/checkout */
+      const isCash = paymentType === "COD";
 
       const payResult = await initiateGuestPayment(
         orderNumber,
-        Number(selectedPaymentMethod),
-        walletPhone,
-        ""
+        form.notes.trim() || ""
       );
 
       if (!payResult.success) {
@@ -300,6 +271,10 @@ const GuestCheckout = () => {
           // COD does not require payment gateway initiation — order is confirmed
           toast.success("Order confirmed! Payment will be collected in cash upon delivery.");
           navigate(`/checkout/success?orderNumber=${encodeURIComponent(orderNumber)}&cod=1`);
+          return;
+        }
+        if (payResult.isExpired) {
+          toast.error("Payment time is over. Please place a new order.");
           return;
         }
         // Payment API failed for online payment but the order exists — show success with a warning
@@ -388,11 +363,6 @@ const GuestCheckout = () => {
       </motion.div>
     );
   };
-
-  /* ─── selected method label ─────────────────────────────────────────────── */
-  const selectedMethodObj = paymentMethods.find((m) => m.id === selectedPaymentMethod);
-  const isWallet = selectedMethodObj?.name?.toLowerCase().includes("wallet") ||
-    selectedMethodObj?.paymentMethod?.toLowerCase().includes("wallet");
 
   if (cartLines.length === 0 && !isSubmitting) {
     return (
@@ -578,21 +548,24 @@ const GuestCheckout = () => {
               </h2>
 
               <div className="flex flex-col gap-3">
-                {(paymentMethods.length > 0
-                  ? paymentMethods
-                  : [
-                      { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-                      { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-                      { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" }
-                    ]
-                ).map((method) => {
-                  const isMethodCOD = isCOD(method);
-                  const isSelected = selectedPaymentMethod === method.id;
+                {[
+                  {
+                    type: "COD",
+                    title: "Cash on Delivery",
+                    subtitle: "Pay in cash when your order arrives",
+                  },
+                  {
+                    type: "Online",
+                    title: "Online Payment (Card / Mobile Wallet)",
+                    subtitle: "Pay securely via Paymob Unified Checkout. Unpaid online orders expire after 30 minutes.",
+                  },
+                ].map((option) => {
+                  const isSelected = paymentType === option.type;
 
                   return (
                     <div
-                      key={method.id}
-                      onClick={() => setSelectedPaymentMethod(method.id)}
+                      key={option.type}
+                      onClick={() => setPaymentType(option.type)}
                       className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
                         isSelected
                           ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
@@ -612,15 +585,11 @@ const GuestCheckout = () => {
                           )}
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-sm text-[var(--text)]">
-                              {method.name}
-                            </p>
-                          </div>
+                          <p className="font-semibold text-sm text-[var(--text)]">
+                            {option.title}
+                          </p>
                           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                            {isMethodCOD
-                              ? "Pay in cash when your order arrives"
-                              : method.paymentMethod || "Pay securely online"}
+                            {option.subtitle}
                           </p>
                         </div>
                       </div>
@@ -628,32 +597,6 @@ const GuestCheckout = () => {
                   );
                 })}
               </div>
-
-              {/* Wallet phone – conditional */}
-              <AnimatePresence>
-                {isWallet && (
-                  <motion.div
-                    key="wallet-phone"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="mt-4 flex flex-col gap-1">
-                      <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-                        Wallet Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        value={walletPhone}
-                        onChange={(e) => setWalletPhone(e.target.value)}
-                        placeholder="+201234567890"
-                        className="w-full px-4 py-2.5 rounded-lg border border-gray-200 bg-[var(--bg)] focus:bg-[var(--surface)] focus:border-gray-900 focus:ring-2 focus:ring-gray-200 text-sm outline-none transition-all duration-200"
-                      />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
 
             {/* Submit button */}

@@ -243,7 +243,7 @@ const Orders = () => {
           name: `Order #${order.orderNumber ?? order.number ?? ''}`,
           price: order.total ?? order.totalAmount ?? order.amount,
           quantity: order.itemCount || 1, // Summary count
-          paymentMethod: order.paymentMethod || 'N/A',
+          paymentMethod: order.paymentMethod || (String(order.paymentStatus || '').toLowerCase() === 'pending' ? 'Online (Pending)' : 'Online'),
           paymentStatus: order.paymentStatus !== undefined && order.paymentStatus !== null ? String(order.paymentStatus) : 'N/A',
           canBeCancelled: order.canBeCancelled, // Provided by new API
           hasPromo: order.hasPromo ?? Boolean(order.promoCodeSnapshot || order.promoCode),
@@ -672,11 +672,11 @@ const Orders = () => {
                               <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--surface-raised)]/40 border border-[var(--border)] shadow-sm relative overflow-hidden group">
                                 <div className={`absolute left-0 top-0 bottom-0 w-1 ${isPaid ? 'bg-emerald-500' : isFailed ? 'bg-red-500' : 'bg-amber-500'}`} />
                                 <div className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-lg shrink-0">
-                                  {latestPay.paymentMethod?.toLowerCase().includes('card') ? '💳' : '💵'}
+                                  {latestPay.paymentMethod?.toLowerCase().includes('card') ? '💳' : latestPay.paymentMethod ? '💵' : '🌐'}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex justify-between items-start">
-                                    <p className="font-black text-sm uppercase tracking-tighter text-[var(--text)] truncate">{latestPay.paymentMethod || 'Payment'}</p>
+                                    <p className="font-black text-sm uppercase tracking-tighter text-[var(--text)] truncate">{latestPay.paymentMethod || (String(latestPay.status || '').toLowerCase() === 'pending' ? 'Online (Pending)' : 'Online')}</p>
                                     <span className="text-[10px] font-black text-[var(--text-muted)] shrink-0 ml-2">
                                       {latestPay.paymentDate || latestPay.createdAt ? new Date(latestPay.paymentDate || latestPay.createdAt).toLocaleDateString() : ''}
                                     </span>

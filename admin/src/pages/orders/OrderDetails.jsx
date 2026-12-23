@@ -371,7 +371,7 @@ const OrderDetails = ({ token, isAdmin = false }) => {
                     <div className="grid grid-cols-2 gap-3 md:gap-4 mb-3 md:mb-4">
                       <div>
                         <p className="text-[9px] md:text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Payment Method</p>
-                        <p className="text-sm md:text-base font-black text-gray-900 uppercase">{translateStatus(payment.paymentMethod || 'N/A')}</p>
+                        <p className="text-sm md:text-base font-black text-gray-900 uppercase">{translateStatus(payment.paymentMethod || 'Online')}</p>
                       </div>
                       <div>
                         <p className="text-[9px] md:text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Payment Status</p>

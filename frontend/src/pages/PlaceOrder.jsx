@@ -38,9 +38,7 @@ const PlaceOrder = () => {
   const [showAddAddressForm, setShowAddAddressForm] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(1); // COD only
-  const [walletPhoneNumber, setWalletPhoneNumber] = useState("");
+  const [paymentType, setPaymentType] = useState("COD"); // "COD" | "Online"
   const [paymentNotes, setPaymentNotes] = useState("");
 
   const [addressFormData, setAddressFormData] = useState({
@@ -75,30 +73,7 @@ const PlaceOrder = () => {
     }
   };
 
-  // Fetch payment methods from API
-  const fetchPaymentMethods = async () => {
-    try {
-      const response = await axios.get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`);
-      const data = response.data?.responseBody?.data ?? response.data?.data ?? [];
-      const rawList = Array.isArray(data) ? data : (data?.items || []);
-      const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
-      setPaymentMethods(methods);
-
-      // Auto-select COD method if available, otherwise first active method
-      const codMethod = methods.find(isCOD) || methods.find(m => m.id === 1) || methods[0];
-      if (codMethod) {
-        setSelectedPaymentMethod(codMethod.id);
-      }
-    } catch (error) {
-      console.error("Error fetching payment methods:", error);
-      setPaymentMethods([
-        { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-        { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-        { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" },
-      ]);
-      setSelectedPaymentMethod(1);
-    }
-  };
+  // Fetch addresses on mount
 
   const addAddress = async (addressData) => {
     try {
@@ -139,7 +114,6 @@ const PlaceOrder = () => {
     if (token) {
       fetchAddresses();
     }
-    fetchPaymentMethods();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -238,28 +212,13 @@ const PlaceOrder = () => {
       }
     }
 
-    // Resolve method value from selected payment method
-    const methodValue = Number(selectedPaymentMethod);
-    if (!methodValue) {
-      toast.error("Please select a payment method");
-      return;
-    }
-
-    const selectedMethodObj = paymentMethods.find((m) => m.id === methodValue);
-    const isWalletMethod =
-      selectedMethodObj?.name?.toLowerCase().includes("wallet") ||
-      selectedMethodObj?.paymentMethod?.toLowerCase().includes("wallet");
-    if (isWalletMethod && !walletPhoneNumber.trim()) {
-      toast.error("Please enter your mobile wallet phone number");
-      return;
-    }
-
     setIsLoading(true);
     try {
       // Step 1: Create Order
       const orderPayload = {
         addressId: parseInt(selectedAddressId),
         notes: paymentNotes || "Order placed via website",
+        paymentType: paymentType,
         ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
       };
 
@@ -287,19 +246,15 @@ const PlaceOrder = () => {
 
         toast.success("Order created successfully! Processing payment...");
 
-        // Step 2: Process Payment
+        // Step 2: Initiate Payment / Checkout
         const paymentPayload = {
           orderNumber: orderNumber,
-          paymentDetails: {
-            paymentMethodId: methodValue,
-            walletPhoneNumber: walletPhoneNumber.trim() || null,
-            currency: "EGP",
-            notes: paymentNotes || null
-          }
+          currency: "EGP",
+          notes: paymentNotes || null,
         };
 
         const paymentResponse = await axios.post(
-          `${backendUrl}/api/payment/by-method-id`,
+          `${backendUrl}/api/payment/checkout`,
           paymentPayload,
           {
             headers: {
@@ -349,11 +304,18 @@ const PlaceOrder = () => {
       console.error("Full error object:", error);
 
       // Promo code expired/invalid between apply and submit — clear it and let user retry
-      const errMsg = error.response?.data?.responseBody?.message || "";
-      const isPromoError = errMsg.toLowerCase().includes("promo") || errMsg.toLowerCase().includes("code");
+      const errMsg = error.response?.data?.responseBody?.message || error.response?.data?.message || "";
+      const lowerErrMsg = errMsg.toLowerCase();
+      const isPromoError = lowerErrMsg.includes("promo") || lowerErrMsg.includes("code");
+      const isPaymentExpired =
+        error.response?.status === 400 &&
+        (lowerErrMsg.includes("payment time is over") || lowerErrMsg.includes("order expired") || lowerErrMsg.includes("expired"));
+
       if (isPromoError && appliedPromo) {
         clearPromo();
         toast.error("Your promo code is no longer valid. Please try another code or place the order without it.");
+      } else if (isPaymentExpired) {
+        toast.error("Payment time is over. Please place a new order.");
       } else if (error.response?.status === 403) {
         toast.error("Authentication failed. Please login again.");
       } else if (error.response?.status === 400) {
@@ -546,21 +508,24 @@ const PlaceOrder = () => {
           <motion.div variants={sectionVariants} className="mb-8">
             <Title text1={"PAYMENT"} text2={"METHOD"} />
             <div className="mt-4 space-y-3">
-              {(paymentMethods.length > 0
-                ? paymentMethods
-                : [
-                    { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-                    { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-                    { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" }
-                  ]
-              ).map((method) => {
-                const isMethodCOD = isCOD(method);
-                const isSelected = selectedPaymentMethod === method.id;
+              {[
+                {
+                  type: "COD",
+                  title: "Cash on Delivery",
+                  subtitle: "Pay in cash when your order arrives",
+                },
+                {
+                  type: "Online",
+                  title: "Online Payment (Card / Mobile Wallet)",
+                  subtitle: "Pay securely via Paymob Unified Checkout. Unpaid online orders expire after 30 minutes.",
+                },
+              ].map((option) => {
+                const isSelected = paymentType === option.type;
 
                 return (
                   <div
-                    key={method.id}
-                    onClick={() => setSelectedPaymentMethod(method.id)}
+                    key={option.type}
+                    onClick={() => setPaymentType(option.type)}
                     className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
                       isSelected
                         ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
@@ -580,15 +545,11 @@ const PlaceOrder = () => {
                         )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-sm text-[var(--text)]">
-                            {method.name}
-                          </p>
-                        </div>
+                        <p className="font-semibold text-sm text-[var(--text)]">
+                          {option.title}
+                        </p>
                         <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                          {isMethodCOD
-                            ? "Pay in cash when your order arrives"
-                            : method.paymentMethod || "Pay securely online"}
+                          {option.subtitle}
                         </p>
                       </div>
                     </div>
@@ -596,23 +557,6 @@ const PlaceOrder = () => {
                 );
               })}
             </div>
-
-            {selectedPaymentMethod &&
-              (paymentMethods.find((m) => m.id === selectedPaymentMethod)?.name?.toLowerCase().includes("wallet") ||
-                paymentMethods.find((m) => m.id === selectedPaymentMethod)?.paymentMethod?.toLowerCase().includes("wallet")) && (
-                <div className="mt-4">
-                  <label className="block text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1">
-                    Wallet Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={walletPhoneNumber}
-                    onChange={(e) => setWalletPhoneNumber(e.target.value)}
-                    placeholder="+201234567890"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] text-sm outline-none focus:ring-2 focus:ring-[var(--brand)]"
-                  />
-                </div>
-              )}
           </motion.div>
 
           <motion.div variants={sectionVariants} className="mt-8 min-w-80">

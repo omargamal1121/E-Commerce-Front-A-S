@@ -27,11 +27,9 @@ const Payment = () => {
 
     const [orderData, setOrderData] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [paymentMethods, setPaymentMethods] = useState([]);
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
-    const [walletPhoneNumber, setWalletPhoneNumber] = useState("");
     const [paymentNotes, setPaymentNotes] = useState("");
     const [processingPayment, setProcessingPayment] = useState(false);
+    const [isExpiredError, setIsExpiredError] = useState(false);
 
     useEffect(() => {
         if (!token && !guestToken) {
@@ -62,75 +60,24 @@ const Payment = () => {
         }
     };
 
-    // Fetch payment methods
-    const fetchPaymentMethods = async () => {
-        try {
-            const response = await axios.get(`${backendUrl}/api/PaymentMethod?page=1&pageSize=10`);
-            const data = response.data?.responseBody?.data ?? response.data?.data ?? [];
-            const rawList = Array.isArray(data) ? data : (data?.items || []);
-            const methods = rawList.filter((m) => m.isActive !== false && !m.isDeleted && !m.deletedAt);
-            setPaymentMethods(methods);
-            const cod = methods.find(isCOD) || methods.find(m => m.id === 1);
-            if (cod) {
-                setSelectedPaymentMethod(cod.id);
-            } else if (methods.length > 0) {
-                setSelectedPaymentMethod(methods[0].id);
-            }
-        } catch (error) {
-            console.error("Error fetching payment methods:", error);
-            setPaymentMethods([
-                { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-                { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-                { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" }
-            ]);
-            setSelectedPaymentMethod(1);
-        }
-    };
-
     useEffect(() => {
         if ((token || guestToken) && orderNumber) {
             fetchOrderDetails();
-            fetchPaymentMethods();
         }
     }, [token, guestToken, orderNumber]);
 
     const handlePayment = async () => {
-        if (selectedPaymentMethod === null || selectedPaymentMethod === undefined) {
-            toast.error("Please select a payment method");
-            return;
-        }
-
-        // Use the id directly – it IS the enum value the API expects.
-        const methodValue = Number(selectedPaymentMethod);
-        if (!Number.isFinite(methodValue)) {
-            toast.error("Invalid payment method selected. Please try again.");
-            return;
-        }
-
-        const selectedMethodObj = paymentMethods.find((m) => m.id === methodValue);
-        const isWalletMethod =
-            selectedMethodObj?.name?.toLowerCase().includes("wallet") ||
-            selectedMethodObj?.paymentMethod?.toLowerCase().includes("wallet");
-        if (isWalletMethod && !walletPhoneNumber.trim()) {
-            toast.error("Please enter your mobile wallet phone number");
-            return;
-        }
-
         setProcessingPayment(true);
+        setIsExpiredError(false);
         try {
             const paymentData = {
-                orderId: orderData?.id,
                 orderNumber: orderNumber,
-                paymentDetails: {
-                    paymentMethodId: methodValue,
-                    walletPhoneNumber: walletPhoneNumber.trim() || null,
-                    currency: "EGP",
-                    notes: paymentNotes || null
-                }
+                currency: "EGP",
+                notes: paymentNotes || null
             };
 
             const paymentResponse = await axios.post(
-                `${backendUrl}/api/payment/by-method-id`,
+                `${backendUrl}/api/payment/checkout`,
                 paymentData,
                 {
                     headers: {
@@ -139,8 +86,8 @@ const Payment = () => {
                 }
             );
 
-            if (paymentResponse.data.statuscode === 200) {
-                const pData = paymentResponse.data.responseBody?.data;
+            if (paymentResponse.data.statuscode === 200 || paymentResponse.data.success) {
+                const pData = paymentResponse.data.responseBody?.data ?? paymentResponse.data.data;
 
                 if (pData?.isRedirectRequired && pData?.redirectUrl) {
                     toast.success("Redirecting to payment gateway...");
@@ -158,7 +105,7 @@ const Payment = () => {
                     navigate('/orders');
                 }
             } else {
-                toast.error(paymentResponse.data.responseBody?.message || "Payment failed");
+                toast.error(paymentResponse.data.responseBody?.message || paymentResponse.data?.message || "Payment failed");
             }
         } catch (error) {
             console.error("Error processing payment:", error);
@@ -175,7 +122,16 @@ const Payment = () => {
                 }
             }
 
-            toast.error(errorMessage);
+            const lowerMsg = String(errorMessage).toLowerCase();
+            if (
+                error.response?.status === 400 &&
+                (lowerMsg.includes("payment time is over") || lowerMsg.includes("order expired") || lowerMsg.includes("expired"))
+            ) {
+                setIsExpiredError(true);
+                toast.error("Payment time is over. Please create a new order.");
+            } else {
+                toast.error(errorMessage);
+            }
         } finally {
             setProcessingPayment(false);
         }
@@ -261,65 +217,22 @@ const Payment = () => {
                     </div>
                 </div>
 
-                {/* Payment Method Selection */}
+                {/* Payment Action */}
                 <div className="w-full md:w-1/2">
                     <div className="bg-[var(--surface)] border border-[var(--border)] p-6 rounded-2xl shadow-sm text-[var(--text)]">
-                        <h3 className="text-xl font-bold mb-4 text-[var(--text)]">Select Payment Method</h3>
+                        <h3 className="text-xl font-bold mb-2 text-[var(--text)]">Complete Payment</h3>
+                        <p className="text-xs text-[var(--text-muted)] mb-5">
+                            You will be redirected to Paymob Unified Checkout where you can choose Card or Mobile Wallet.
+                        </p>
 
-                        <div className="space-y-3 mb-6">
-                            {(paymentMethods.length > 0 ? paymentMethods : [
-                                { id: 1, name: "Cash on Delivery", paymentMethod: "COD" },
-                                { id: 2, name: "Credit / Debit Card", paymentMethod: "Visa / Mastercard" },
-                                { id: 4, name: "Mobile Wallet", paymentMethod: "Vodafone / Orange / Etisalat" }
-                            ]).map((method) => {
-                                const isMethodCOD = isCOD(method);
-                                const isSelected = selectedPaymentMethod === method.id;
-
-                                return (
-                                    <div
-                                        key={method.id}
-                                        onClick={() => setSelectedPaymentMethod(method.id)}
-                                        className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
-                                            isSelected
-                                                ? 'border-[var(--success)] bg-[var(--success)]/10 shadow-sm'
-                                                : 'border-[var(--border)] hover:border-gray-400'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                                                isSelected ? 'border-[var(--success)] bg-[var(--success)]' : 'border-[var(--border)]'
-                                            }`}>
-                                                {isSelected && (
-                                                    <div className="w-2 h-2 rounded-full bg-white"></div>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <p className="font-semibold text-sm text-[var(--text)]">{method.name}</p>
-                                                </div>
-                                                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                                                    {isMethodCOD ? "Pay in cash when your order arrives" : (method.paymentMethod || "Pay securely online")}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        {/* Wallet Phone Number */}
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-[var(--text)] mb-1">
-                                Wallet Phone Number (Optional)
-                            </label>
-                            <input
-                                type="tel"
-                                value={walletPhoneNumber}
-                                onChange={(e) => setWalletPhoneNumber(e.target.value)}
-                                className="border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-xl px-3 py-2.5 w-full text-sm focus:ring-2 focus:ring-[var(--brand)] outline-none"
-                                placeholder="Enter wallet phone number"
-                            />
-                        </div>
+                        {isExpiredError && (
+                            <div className="mb-5 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+                                <p className="font-bold">Payment time is over</p>
+                                <p className="text-xs mt-1">
+                                    This order has expired because the payment window closed. Please create a new order to continue.
+                                </p>
+                            </div>
+                        )}
 
                         {/* Notes */}
                         <div className="mb-6">
@@ -344,16 +257,25 @@ const Payment = () => {
                                 >
                                     Back
                                 </button>
-                                <button
-                                    onClick={handlePayment}
-                                    disabled={selectedPaymentMethod === null || selectedPaymentMethod === undefined || processingPayment}
-                                    className={`flex-1 px-4 py-3 rounded-xl text-white font-semibold transition-colors ${selectedPaymentMethod === null || selectedPaymentMethod === undefined || processingPayment
-                                        ? 'bg-gray-400 cursor-not-allowed'
-                                        : 'bg-[var(--brand)] hover:opacity-90'
-                                        }`}
-                                >
-                                    {processingPayment ? 'Processing...' : `Pay ${currency}${orderData?.total}`}
-                                </button>
+                                {isExpiredError ? (
+                                    <button
+                                        onClick={() => navigate('/collection')}
+                                        className="flex-1 px-4 py-3 rounded-xl text-white font-semibold bg-[var(--brand)] hover:opacity-90 transition-colors"
+                                    >
+                                        Create New Order
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={handlePayment}
+                                        disabled={processingPayment}
+                                        className={`flex-1 px-4 py-3 rounded-xl text-white font-semibold transition-colors ${processingPayment
+                                            ? 'bg-gray-400 cursor-not-allowed'
+                                            : 'bg-[var(--brand)] hover:opacity-90'
+                                            }`}
+                                    >
+                                        {processingPayment ? 'Processing...' : `Pay ${currency}${orderData?.total}`}
+                                    </button>
+                                )}
                             </div>
 
                             {/* Cancel Order Button */}

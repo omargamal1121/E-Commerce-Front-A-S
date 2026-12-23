@@ -267,7 +267,7 @@ const ViewOrderModal = ({ selectedOrder, setShowViewModal }) => {
                         {(Array.isArray(selectedOrder.payment) ? selectedOrder.payment[0]?.paymentMethod : selectedOrder.payment?.paymentMethod) || 
                          selectedOrder.paymentMethod || 
                          selectedOrder.paymentMethodName || 
-                         "CREDIT_DEFAULT"}
+                         "Online"}
                       </p>
                     </div>
                 </div>

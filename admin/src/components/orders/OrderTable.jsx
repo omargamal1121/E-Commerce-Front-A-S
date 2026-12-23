@@ -109,7 +109,7 @@ const OrderTable = ({
                 order.paymentMethodName ||
                 order.payment?.[0]?.paymentMethod ||
                 order.payment?.paymentMethod ||
-                "N/A";
+                "Online";
               const paymentStatus = order.paymentStatus || order.payment?.[0]?.status || order.payment?.status || "N/A";
               const date = order.date || order.createdAt || new Date().toISOString();
               const amount = typeof order.amount === "number" ? order.amount : (order.total ?? 0);

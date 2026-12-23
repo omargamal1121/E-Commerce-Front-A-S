@@ -66,16 +66,15 @@ export async function placeGuestOrder(payload) {
 }
 
 /**
- * Initiates an online payment for an existing guest order.
+ * Initiates or retries payment for an existing guest order using Paymob Unified Checkout.
  *
- * @param {string} orderNumber     - The order number returned by placeGuestOrder.
- * @param {number} paymentMethodId - Selected active payment method ID.
- * @param {string} [walletPhone]   - Optional mobile wallet phone number.
- * @param {string} [notes]         - Optional payment notes.
+ * @param {string} orderNumber - The order number returned by placeGuestOrder.
+ * @param {string} [notes]     - Optional payment notes.
+ * @param {string} [currency]  - Optional 3-letter currency code (defaults to "EGP").
  *
- * @returns {Promise<{ success: boolean, redirectUrl: string|null, message: string }>}
+ * @returns {Promise<{ success: boolean, isRedirectRequired?: boolean, isExpired?: boolean, redirectUrl: string|null, message: string }>}
  */
-export async function initiateGuestPayment(orderNumber, paymentMethodId, walletPhone = "", notes = "") {
+export async function initiateGuestPayment(orderNumber, notes = "", currency = "EGP") {
   try {
     const guestToken = getGuestToken();
     const headers = { "Content-Type": "application/json" };
@@ -85,20 +84,16 @@ export async function initiateGuestPayment(orderNumber, paymentMethodId, walletP
 
     const requestBody = {
       orderNumber,
-      paymentDetails: {
-        paymentMethodId: Number(paymentMethodId),
-        currency: "EGP",
-        walletPhoneNumber: walletPhone || null,
-        notes: notes || null,
-      },
+      currency: currency || "EGP",
+      notes: notes || null,
     };
 
     console.log("[guestCheckoutService] initiateGuestPayment REQUEST →", {
-      url: `${backendUrl}/api/payment/by-method-id`,
+      url: `${backendUrl}/api/payment/checkout`,
       body: requestBody,
     });
 
-    const response = await fetch(`${backendUrl}/api/payment/by-method-id`, {
+    const response = await fetch(`${backendUrl}/api/payment/checkout`, {
       method: "POST",
       headers,
       body: JSON.stringify(requestBody),
@@ -113,6 +108,7 @@ export async function initiateGuestPayment(orderNumber, paymentMethodId, walletP
     // Support both envelope shapes
     const body = data?.data ?? data?.responseBody?.data ?? null;
     const success = data?.success ?? response.ok;
+    const msg = data?.message || data?.responseBody?.message || "";
 
     // If we get a guest token in the response, save it
     if (body?.guestToken) {
@@ -122,19 +118,26 @@ export async function initiateGuestPayment(orderNumber, paymentMethodId, walletP
     if (success) {
       return {
         success: true,
+        isRedirectRequired: Boolean(body?.isRedirectRequired),
         redirectUrl: (body?.isRedirectRequired && body?.redirectUrl) ? body.redirectUrl : null,
-        message: data?.message || data?.responseBody?.message || "Payment processed successfully.",
+        message: msg || "Payment processed successfully.",
       };
     }
 
+    const lowerMsg = msg.toLowerCase();
+    const isExpired =
+      response.status === 400 &&
+      (lowerMsg.includes("payment time is over") || lowerMsg.includes("order expired") || lowerMsg.includes("expired"));
+
     return {
       success: false,
+      isExpired,
       redirectUrl: null,
-      message: data?.message || data?.responseBody?.message || "Payment initiation failed.",
+      message: msg || "Payment initiation failed.",
     };
   } catch (error) {
     console.error("[guestCheckoutService] initiateGuestPayment error:", error);
-    return { success: false, redirectUrl: null, message: "Network error. Please try again." };
+    return { success: false, isExpired: false, redirectUrl: null, message: "Network error. Please try again." };
   }
 }
 

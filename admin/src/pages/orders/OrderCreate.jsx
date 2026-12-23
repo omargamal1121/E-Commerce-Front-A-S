@@ -26,9 +26,7 @@ const OrderCreate = ({ token }) => {
   const [addressForm, setAddressForm] = useState({
     phoneNumber: "", country: "", state: "", city: "", streetAddress: "", postalCode: "", isDefault: true, additionalNotes: ""
   });
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
-  const [walletPhoneNumber, setWalletPhoneNumber] = useState("");
+  const [paymentType, setPaymentType] = useState("COD");
   const [paymentCurrency, setPaymentCurrency] = useState("EGP");
   const [paymentNotes, setPaymentNotes] = useState("");
 
@@ -37,7 +35,7 @@ const OrderCreate = ({ token }) => {
   useEffect(() => {
     (async () => {
       setLoading(true);
-      await Promise.all([fetchProducts(), fetchAddresses(), fetchPaymentMethods()]);
+      await Promise.all([fetchProducts(), fetchAddresses()]);
       setLoading(false);
     })();
   }, []);
@@ -68,20 +66,6 @@ const OrderCreate = ({ token }) => {
     } catch (e) { toast.error("Failed to load addresses"); }
   };
 
-  const fetchPaymentMethods = async () => {
-    try {
-      const res = await axios.get(`${backendUrl}/api/PaymentMethod`, {
-        params: { isActive: true, isDeleted: false, page: 1, pageSize: 100 },
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res?.data?.responseBody?.data) setPaymentMethods(res.data.responseBody.data);
-      else {
-        const enums = await axios.get(`${backendUrl}/api/Enums/PaymentMethods`, { headers: { Authorization: `Bearer ${token}` } });
-        setPaymentMethods(enums.data?.responseBody?.data || []);
-      }
-    } catch (e) { toast.error("Failed to load payment methods"); }
-  };
-
   const handleProductSelect = async (product) => {
     setSelectedProduct(product);
     setSelectedVariant(null);
@@ -106,12 +90,13 @@ const OrderCreate = ({ token }) => {
   };
 
   const placeOrder = async () => {
-    if (!selectedAddressId || !selectedPaymentMethod || cartItems.length === 0) return toast.error("Please complete all required fields");
+    if (!selectedAddressId || !paymentType || cartItems.length === 0) return toast.error("Please complete all required fields");
     setLoading(true);
     try {
       // Step 1: Create Order (matching frontend flow)
       const orderPayload = {
         addressId: parseInt(selectedAddressId),
+        paymentType: paymentType,
         notes: paymentNotes || notes || "Order placed by admin"
       };
 
@@ -137,19 +122,14 @@ const OrderCreate = ({ token }) => {
         toast.success("Order created successfully! Processing payment...");
 
         // Step 2: Process Payment (matching frontend flow)
-        const selectedMethod = paymentMethods.find(m => (m.paymentMethod ?? m.name ?? m.id).toString().toLowerCase() === selectedPaymentMethod.toString().toLowerCase());
         const paymentPayload = {
           orderNumber: orderNumber,
-          paymentDetails: {
-            paymentMethodId: Number(selectedMethod?.id),
-            walletPhoneNumber: walletPhoneNumber || null,
-            currency: paymentCurrency,
-            notes: paymentNotes || notes || "Payment initiated by admin"
-          }
+          currency: paymentCurrency,
+          notes: paymentNotes || notes || "Payment initiated by admin"
         };
 
         const paymentResponse = await axios.post(
-          `${backendUrl}/api/payment/by-method-id`,
+          `${backendUrl}/api/payment/checkout`,
           paymentPayload,
           {
             headers: {
@@ -398,36 +378,27 @@ const OrderCreate = ({ token }) => {
           {currentStep === 3 && (
             <div className="flex flex-col gap-8 animate-in fade-in duration-500">
               <div className="bg-white p-8 rounded-[40px] border border-gray-100 shadow-sm flex flex-col gap-8">
-                <h3 className="text-xl font-black text-gray-900 tracking-tight uppercase">Payment Method</h3>
+                <h3 className="text-xl font-black text-gray-900 tracking-tight uppercase">Payment Type</h3>
 
                 <div className="grid grid-cols-1 gap-4">
-                  {paymentMethods.map(m => {
-                    const id = (m.paymentMethod ?? m.name ?? m.id).toString();
-                    return (
-                      <div
-                        key={id}
-                        onClick={() => setSelectedPaymentMethod(id)}
-                        className={`p-6 rounded-[32px] border transition-all cursor-pointer flex items-center justify-between ${selectedPaymentMethod === id ? "bg-blue-600 border-blue-600 shadow-xl shadow-blue-100 text-white text-xl" : "bg-gray-50/50 border-gray-100 hover:border-blue-200"}`}
-                      >
-                        <span className="font-black uppercase tracking-tighter">{m.name || m.paymentMethod}</span>
-                        <div className={`w-6 h-6 rounded-full border-4 flex items-center justify-center ${selectedPaymentMethod === id ? "bg-white border-blue-400" : "border-gray-200 bg-white"}`}>
-                          {selectedPaymentMethod === id && <div className="w-2 h-2 bg-blue-600 rounded-full" />}
-                        </div>
+                  {[
+                    { type: "COD", label: "Cash on Delivery" },
+                    { type: "Online", label: "Online Payment (Paymob Unified Checkout)" },
+                  ].map((option) => (
+                    <div
+                      key={option.type}
+                      onClick={() => setPaymentType(option.type)}
+                      className={`p-6 rounded-[32px] border transition-all cursor-pointer flex items-center justify-between ${paymentType === option.type ? "bg-blue-600 border-blue-600 shadow-xl shadow-blue-100 text-white text-xl" : "bg-gray-50/50 border-gray-100 hover:border-blue-200"}`}
+                    >
+                      <span className="font-black uppercase tracking-tighter">{option.label}</span>
+                      <div className={`w-6 h-6 rounded-full border-4 flex items-center justify-center ${paymentType === option.type ? "bg-white border-blue-400" : "border-gray-200 bg-white"}`}>
+                        {paymentType === option.type && <div className="w-2 h-2 bg-blue-600 rounded-full" />}
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="flex flex-col gap-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Wallet Phone Number</label>
-                    <input
-                      className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-6 py-4 outline-none focus:ring-4 focus:ring-blue-50 font-bold"
-                      placeholder="+20 000 000 0000"
-                      value={walletPhoneNumber}
-                      onChange={(e) => setWalletPhoneNumber(e.target.value)}
-                    />
-                  </div>
+                <div className="grid grid-cols-1 gap-6">
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Currency</label>
                     <input
@@ -495,7 +466,7 @@ const OrderCreate = ({ token }) => {
               ) : (
                 <button
                   onClick={placeOrder}
-                  disabled={loading || !selectedPaymentMethod || !walletPhoneNumber}
+                  disabled={loading || !paymentType}
                   className="w-full py-4 bg-green-600 hover:bg-green-700 text-white rounded-[24px] text-sm font-black uppercase tracking-widest transition-all shadow-xl shadow-green-900/20 disabled:opacity-30 flex items-center justify-center gap-3"
                 >
                   {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : null}

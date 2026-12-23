@@ -28,9 +28,7 @@ const GuestCheckoutForm = () => {
   } = useContext(ShopContext);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(1);
-  const [walletPhoneNumber, setWalletPhoneNumber] = useState('');
+  const [paymentType, setPaymentType] = useState('COD'); // 'COD' | 'Online'
   const [paymentNotes, setPaymentNotes] = useState('');
 
   const [formData, setFormData] = useState({
@@ -167,6 +165,7 @@ const GuestCheckoutForm = () => {
         state: formData.state || null,
         postalCode: formData.postalCode || null,
         notes: formData.notes || null,
+        paymentType: paymentType,
         items: items
       };
 
@@ -188,11 +187,7 @@ const GuestCheckoutForm = () => {
         // Clear cart
         clearGuestCart();
 
-        const currentMethod =
-          paymentMethods.find((m) => m.id === Number(selectedPaymentMethod)) || {
-            id: Number(selectedPaymentMethod),
-          };
-        const isCash = isCOD(currentMethod);
+        const isCash = paymentType === 'COD';
 
         if (isCash) {
           toast.success('Order placed successfully! Payment will be collected in cash upon delivery.');
@@ -200,11 +195,13 @@ const GuestCheckoutForm = () => {
         } else {
           const payResult = await initiateGuestPayment(
             result.orderNumber,
-            Number(selectedPaymentMethod),
-            walletPhoneNumber,
             paymentNotes
           );
           if (!payResult.success) {
+            if (payResult.isExpired) {
+              toast.error('Payment time is over. Please place a new order.');
+              return;
+            }
             toast.error(payResult.message || 'Payment initiation failed. Please contact support.');
             navigate(`/checkout/success?orderNumber=${encodeURIComponent(result.orderNumber)}&paymentFailed=1`);
             return;
@@ -408,18 +405,24 @@ const GuestCheckoutForm = () => {
         <h3 className="text-lg font-black mb-4 text-[var(--text)]">Payment Method</h3>
         
         <div className="space-y-3">
-          {(paymentMethods.length > 0 ? paymentMethods : [
-            { id: 1, name: 'Cash on Delivery', paymentMethod: 'COD' },
-            { id: 2, name: 'Credit / Debit Card', paymentMethod: 'Visa / Mastercard' },
-            { id: 4, name: 'Mobile Wallet', paymentMethod: 'Vodafone / Orange / Etisalat' }
-          ]).map(method => {
-            const isMethodCOD = isCOD(method);
-            const isSelected = selectedPaymentMethod === method.id;
+          {[
+            {
+              type: 'COD',
+              title: 'Cash on Delivery',
+              subtitle: 'Pay in cash when your order arrives',
+            },
+            {
+              type: 'Online',
+              title: 'Online Payment (Card / Mobile Wallet)',
+              subtitle: 'Pay securely via Paymob Unified Checkout. Unpaid online orders expire after 30 minutes.',
+            },
+          ].map(option => {
+            const isSelected = paymentType === option.type;
 
             return (
               <div
-                key={method.id}
-                onClick={() => setSelectedPaymentMethod(method.id)}
+                key={option.type}
+                onClick={() => setPaymentType(option.type)}
                 className={`border rounded-xl p-4 flex items-center justify-between transition-all cursor-pointer ${
                   isSelected
                     ? "border-[var(--success)] bg-[var(--success)]/10 shadow-sm"
@@ -439,15 +442,11 @@ const GuestCheckoutForm = () => {
                     )}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-sm text-[var(--text)]">
-                        {method.name}
-                      </p>
-                    </div>
+                    <p className="font-semibold text-sm text-[var(--text)]">
+                      {option.title}
+                    </p>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      {isMethodCOD
-                        ? "Pay in cash when your order arrives"
-                        : method.paymentMethod || "Pay securely online"}
+                      {option.subtitle}
                     </p>
                   </div>
                 </div>
@@ -455,19 +454,6 @@ const GuestCheckoutForm = () => {
             );
           })}
         </div>
-
-        {selectedPaymentMethod && paymentMethods.find(m => m.id === selectedPaymentMethod)?.name?.toLowerCase().includes('wallet') && (
-          <div className="mt-4">
-            <label className="block text-sm font-bold text-[var(--text)] mb-2">Wallet Phone Number</label>
-            <input
-              type="tel"
-              value={walletPhoneNumber}
-              onChange={(e) => setWalletPhoneNumber(e.target.value)}
-              className="w-full px-4 py-3 border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-xl focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent outline-none transition-all"
-              placeholder="Enter wallet phone number"
-            />
-          </div>
-        )}
 
         <div className="mt-4">
           <label className="block text-sm font-bold text-[var(--text)] mb-2">Payment Notes (Optional)</label>

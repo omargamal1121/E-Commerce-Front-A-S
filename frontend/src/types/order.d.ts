@@ -24,10 +24,10 @@ export interface PaymentDto {
   id: number;
   status: string; // e.g., "Pending", "Completed", "Failed"
   amount: number;
-  paymentMethod: string;
+  paymentMethod?: string | null;
   paymentDate: string;
   createdAt: string;
-  paymentMethodId: number;
+  paymentMethodId?: number | null;
   paymentProviderId: number;
   providerOrderId?: number;
 }
@@ -95,6 +95,6 @@ export interface OrderListDto {
   canBeCancelled: boolean;
   itemCount: number;
   paymentStatus: number | string;
-  paymentMethod: string;
+  paymentMethod?: string | null;
   imageurl: string; // Snapshot image from first order item
 }
